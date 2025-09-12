@@ -1,8 +1,11 @@
-import * as express from 'express';
+import express from "express";
 import UserController from "../controllers/users.js";
+import authMiddleware from '../helpers/authMiddleware.js';
 const router = express.Router();
-
+router.post("/", authMiddleware,UserController.getAllUsers);
 router.post("/signup", UserController.signup);
 router.post("/login", UserController.login);
-router.post("/getUserById", UserController.getUserById);
+router.post("/getUserById",authMiddleware, UserController.getUserById);
+router.post("/editUser",authMiddleware, UserController.editUser);
+router.post("/refreshAccessToken",authMiddleware, UserController.refreshAccessToken);
 export default router;

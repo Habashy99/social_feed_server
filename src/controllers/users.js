@@ -16,21 +16,25 @@ const UserController = {
       const user = result.rows[0];
 
       if (!user) {
-        return res.status(400).send({ message: "User not found" });
+        return res.status(401).send({ message: "User not found" });
       }
 
       if (user.password !== password) {
-        return res.status(400).send({ message: "Invalid password" });
+        return res.status(401).send({ message: "Invalid password" });
       }
 
-      const token = jwt.sign({
+      const accessToken = jwt.sign({
         userId: user.id,
-      }, process.env.TOKEN_SECRET, { expiresIn: '1h' });
+      }, process.env.ACCESS_TOKEN_SECRET, { expiresIn: '1h' });
       delete user.password;
 
+      const refreshToken = jwt.sign({
+        userId: user.id,
+      }, process.env.REFRESH_TOKEN_SECRET, { expiresIn: '7d' });
+      console.log("refreshToken:", refreshToken);
       return res.status(200).send({
         message: "Login successful",
-        user: { ...user, token }
+        user: { ...user, accessToken, refreshToken }
       });
 
     } catch (error) {
@@ -62,13 +66,17 @@ const UserController = {
       );
 
       const newUser = result.rows[0];
-      const token = jwt.sign({
+      const accessToken = jwt.sign({
         userId: newUser.id,
-      }, process.env.TOKEN_SECRET, { expiresIn: '1h' });
+      }, process.env.ACCESS_TOKEN_SECRET, { expiresIn: '1h' });
+
+      const refreshToken = jwt.sign({
+        userId: newUser.id,
+      }, process.env.REFRESH_TOKEN_SECRET, { expiresIn: '7d' });
 
       return res.status(200).send({
         message: "Signup successful",
-        user: { ...newUser, token }
+        user: { ...newUser, accessToken, refreshToken }
       });
 
     } catch (error) {
@@ -95,6 +103,81 @@ const UserController = {
       return res.status(500).send({ message: "get user by id failed" });
     }
   },
+  getAllUsers: async (req, res) => {
+    try {
+      const result = await client.query(`SELECT * FROM users`,);
+      const users = result.rows;
+
+      if (!users) {
+        return res.status(400).send({ message: "Users not found" });
+      }
+      return res.status(200).send({
+        message: "get users successful",
+        users: users,
+      });
+
+    } catch (error) {
+      console.error("get user error:", error);
+      return res.status(500).send({ message: "get users failed" });
+    }
+  },
+  editUser: async (req, res) => {
+    try {
+      const { id, name, imageUrl } = req.body;
+
+      const getStoredUser = await client.query(
+        `SELECT * FROM users WHERE id = $1`,
+        [id]
+      );
+      const storedUser = getStoredUser.rows[0];
+
+      if (!storedUser) {
+        return res.status(400).send({ message: "User not found" });
+      }
+
+      // keep old values if not provided
+      const updatedName = name ?? storedUser.name;
+      const updatedImageUrl = imageUrl ?? storedUser.image_url;
+
+      const setUpdatedUser = await client.query(
+        `UPDATE users 
+       SET name = $1, image_url = $2 
+       WHERE id = $3 
+       RETURNING *;`,
+        [updatedName, updatedImageUrl, id]
+      );
+
+      const updatedUser = setUpdatedUser.rows[0];
+
+      return res.status(200).send({
+        message: "Updated user data successfully",
+        updatedUser,
+      });
+    } catch (error) {
+      console.error("Update user data error:", error);
+      return res.status(500).send({ message: "Update user data failed" });
+    }
+  },
+
+  refreshAccessToken: async (req, res) => {
+    const { refreshToken, userId } = req.body;
+    if (!refreshToken) {
+      return res.status(400).send({ message: "refreshToken not provided" });
+    }
+    try {
+      const decoded = jwt.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET);
+      const newAccessToken = jwt.sign({
+        userId: userId,
+      }, process.env.ACCESS_TOKEN_SECRET, { expiresIn: '1h' });
+      return res.status(200).send({
+        message: "refresh token successful",
+        newAccessToken: newAccessToken
+      });
+    } catch (error) {
+      return res.status(403).send({ message: "Invalid or expired refresh token" });
+    }
+  },
+
 };
 
 export default UserController;
