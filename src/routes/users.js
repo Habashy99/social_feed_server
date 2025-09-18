@@ -7,5 +7,5 @@ router.post("/signup", UserController.signup);
 router.post("/login", UserController.login);
 router.post("/getUserById",authMiddleware, UserController.getUserById);
 router.post("/editUser",authMiddleware, UserController.editUser);
-router.post("/refreshAccessToken",authMiddleware, UserController.refreshAccessToken);
+router.post("/refreshAccessToken", UserController.refreshAccessToken);
 export default router;

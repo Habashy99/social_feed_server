@@ -25,7 +25,7 @@ const UserController = {
 
       const accessToken = jwt.sign({
         userId: user.id,
-      }, process.env.ACCESS_TOKEN_SECRET, { expiresIn: '1h' });
+      }, process.env.ACCESS_TOKEN_SECRET, { expiresIn: '15m' });
       delete user.password;
 
       const refreshToken = jwt.sign({
@@ -168,7 +168,7 @@ const UserController = {
       const decoded = jwt.verify(refreshToken, process.env.REFRESH_TOKEN_SECRET);
       const newAccessToken = jwt.sign({
         userId: userId,
-      }, process.env.ACCESS_TOKEN_SECRET, { expiresIn: '1h' });
+      }, process.env.ACCESS_TOKEN_SECRET, { expiresIn: '15m' });
       return res.status(200).send({
         message: "refresh token successful",
         newAccessToken: newAccessToken
